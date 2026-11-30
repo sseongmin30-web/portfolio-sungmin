@@ -1182,6 +1182,11 @@ input {
   touch-action: none;
 }
 
+.kg-controls [hidden],
+.kg-workspace [hidden] {
+  display: none;
+}
+
 .kg-empty-state {
   display: flex;
   flex-direction: column;

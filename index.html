@@ -515,9 +515,8 @@
             <p class="block-kicker">04 / INTERACTIVE KNOWLEDGE GRAPH</p>
             <h3 class="block-title">인터랙티브 지식그래프 탐색</h3>
             <p class="section-lead">
-              Neo4j에서 추출한 전체 원본 데이터를 브라우저 위에서 직접 탐색할
-              수 있습니다. 클래스·연도·일자 필터와 이름 검색을 조합하고, 노드를
-              클릭해 원본 속성과 연결 관계를 확인해 보세요.
+              축제 노드를 더블클릭하면 일자가, 일자 노드를 더블클릭하면 참여 주체가 펼쳐집니다.
+              다시 더블클릭하면 접히고, 한 번 누르면 노드 상세와 펼치기 버튼을 볼 수 있습니다.
             </p>
 
             <div class="kg-controls">
@@ -631,20 +630,20 @@
                 <div id="kg-empty-state" class="kg-empty-state" hidden>
                   <p>선택한 필터 조건에 일치하는 노드가 없습니다.</p>
                   <button type="button" id="kg-empty-reset-btn" class="btn-small">
-                    전체 데이터 다시 보기
+                    축제부터 다시 보기
                   </button>
                 </div>
 
                 <svg
                   id="kg-svg"
                   class="kg-svg"
-                  role="img"
+                  role="group"
                   aria-label="2025–2026 고려대학교 석탑대동제 지식그래프 네트워크"
                 ></svg>
 
                 <div class="kg-hud-top-left">
                   <div class="kg-count-badge tabular-nums" id="kg-visible-badge">
-                    표시: 노드 0/150개 · 관계 0/242개
+                    그래프 불러오는 중
                   </div>
                   <div class="kg-hover-card" id="kg-hover-card" hidden></div>
                 </div>
@@ -656,9 +655,9 @@
                   <button type="button" id="kg-zoom-out-btn" class="kg-zoom-btn" title="축소" aria-label="그래프 축소">
                     축소
                   </button>
-                  <span class="kg-zoom-pct tabular-nums" id="kg-zoom-pct">92%</span>
-                  <button type="button" id="kg-reset-btn" class="kg-zoom-btn" title="초기화" aria-label="그래프 위치 및 배율 초기화">
-                    초기화
+                  <span class="kg-zoom-pct tabular-nums" id="kg-zoom-pct">100%</span>
+                  <button type="button" id="kg-reset-btn" class="kg-zoom-btn" title="전체 보기" aria-label="그래프 전체 보기">
+                    전체 보기
                   </button>
                 </div>
 
@@ -674,6 +673,12 @@
             </div>
           </div>
 
+          <div>
+            <a class="btn btn-primary" href="https://seoktap-knowledge-graph-9g51.vercel.app/">
+              석탑대동제 AI 챗봇에 질문하기
+            </a>
+          </div>
+
           <!-- 4-6. 진행 과정 -->
           <div class="project-block">
             <div class="split-block">
@@ -681,8 +686,7 @@
                 <p class="block-kicker">05 / TIMELINE</p>
                 <h3 class="block-title">진행 과정</h3>
                 <p class="section-lead">
-                  모델링과 데이터 구축, Cypher 질의 검증을 마치고 현재 인문학적
-                  해석과 웹 시각화 고도화를 진행하고 있습니다.
+                  데이터 모델링과 Cypher 질의 검증, 인문학적 해석과 웹 시각화를 마쳤습니다.
                 </p>
               </div>
 
@@ -748,7 +752,7 @@
                   </div>
                 </li>
                 <li class="timeline-item">
-                  <span class="timeline-marker" aria-hidden="true">•</span>
+                  <span class="timeline-marker timeline-marker--done" aria-hidden="true">✓</span>
                   <div class="timeline-card">
                     <div>
                       <div>
@@ -759,11 +763,11 @@
                         2개년 라인업·학생 참여·산업군 변화에 대한 인문학적 맥락화
                       </p>
                     </div>
-                    <span class="status-badge status-badge--progress">진행 중</span>
+                    <span class="status-badge status-badge--done">완료</span>
                   </div>
                 </li>
                 <li class="timeline-item">
-                  <span class="timeline-marker" aria-hidden="true">•</span>
+                  <span class="timeline-marker timeline-marker--done" aria-hidden="true">✓</span>
                   <div class="timeline-card">
                     <div>
                       <div>
@@ -774,7 +778,7 @@
                         정적 웹 환경에서 동작하는 인터랙티브 지식그래프 탐색기 구현
                       </p>
                     </div>
-                    <span class="status-badge status-badge--progress">진행 중</span>
+                    <span class="status-badge status-badge--done">완료</span>
                   </div>
                 </li>
                 <li class="timeline-item">

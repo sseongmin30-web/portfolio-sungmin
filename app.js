@@ -19,6 +19,7 @@
     yearFilter: '전체',
     dayFilter: '전체',
     searchQuery: '',
+    expandedNodeIds: new Set(),
     selectedNodeId: null,
     hoveredNodeId: null,
     sourceLabel: 'data/neo4j-data.json',
@@ -438,6 +439,56 @@
     });
   }
 
+  function childConnections(node) {
+    var connections = state.adjacencyByNodeId.get(node.id) || [];
+    if (node.nodeClass === '축제') {
+      return connections.filter(function (link) {
+        return link.direction === 'out' && link.edge.type === 'HAS_DAY' && link.other.nodeClass === '일자';
+      });
+    }
+    if (node.nodeClass === '일자') {
+      return connections.filter(function (link) {
+        return link.direction === 'in' && (link.edge.type === 'PERFORMED_IN' || link.edge.type === 'OPERATED_BOOTH_IN');
+      });
+    }
+    return [];
+  }
+
+  function toggleNodeBranch(node) {
+    if (state.isFiltered) return;
+    var children = childConnections(node);
+    if (!children.length) return;
+
+    if (state.expandedNodeIds.delete(node.id)) {
+      children.forEach(function (link) { state.expandedNodeIds.delete(link.other.id); });
+    } else {
+      state.expandedNodeIds.add(node.id);
+    }
+    state.selectedNodeId = node.id;
+    applyFiltersAndRedraw();
+  }
+
+  function computeExpandedSubgraph() {
+    var roots = state.graph.nodes.filter(function (node) { return node.nodeClass === '축제'; });
+    // Data imported without festival roots still remains browsable.
+    var nodes = new Map((roots.length ? roots : state.graph.nodes).map(function (node) { return [node.id, node]; }));
+    var edges = new Map();
+    if (!roots.length) {
+      state.graph.edges.forEach(function (edge) { edges.set(edge.id, edge); });
+    } else {
+      nodes.forEach(function (node) {
+        if (!state.expandedNodeIds.has(node.id)) return;
+        childConnections(node).forEach(function (link) {
+          nodes.set(link.other.id, link.other);
+          edges.set(link.edge.id, link.edge);
+        });
+      });
+    }
+    state.visibleNodes = Array.from(nodes.values());
+    state.visibleEdges = Array.from(edges.values());
+    state.primaryMatchedIds = new Set(nodes.keys());
+  }
+
   function computeFilteredSubgraph() {
     if (!state.graph) {
       state.visibleNodes = [];
@@ -455,14 +506,8 @@
       q.length > 0;
 
     if (!hasFilter) {
-      state.visibleNodes = state.graph.nodes;
-      state.visibleEdges = state.graph.edges;
       state.isFiltered = false;
-      state.primaryMatchedIds = new Set(
-        state.graph.nodes.map(function (n) {
-          return n.id;
-        })
-      );
+      computeExpandedSubgraph();
       return;
     }
 
@@ -751,6 +796,22 @@
     headTop.appendChild(closeBtn);
     head.appendChild(headTop);
 
+    if (!state.isFiltered && childConnections(selectedNode).length) {
+      var branchButton = document.createElement('button');
+      var expanded = state.expandedNodeIds.has(selectedNode.id);
+      branchButton.type = 'button';
+      branchButton.className = 'kg-zoom-btn';
+      branchButton.style.marginTop = '0.65rem';
+      branchButton.setAttribute('aria-expanded', String(expanded));
+      branchButton.textContent = (selectedNode.nodeClass === '축제' ? '일자 ' : '참여 주체 ') + (expanded ? '접기' : '펼치기');
+      branchButton.addEventListener('click', function () {
+        toggleNodeBranch(selectedNode);
+        var replacement = panel.querySelector('button[aria-expanded]');
+        if (replacement) replacement.focus();
+      });
+      head.appendChild(branchButton);
+    }
+
     var metaRow = document.createElement('div');
     metaRow.className = 'mono';
     metaRow.style.display = 'flex';
@@ -949,6 +1010,20 @@
     });
   }
 
+  function fitGraph(svgEl, nodes, zoom) {
+    var d3 = window.d3;
+    var width = svgEl.clientWidth;
+    var height = svgEl.clientHeight;
+    if (!nodes.length || !width || !height) return;
+
+    var x = d3.extent(nodes, function (node) { return node.x; });
+    var y = d3.extent(nodes, function (node) { return node.y; });
+    var scale = Math.max(0.25, Math.min(1, (width - 64) / (x[1] - x[0] + 48), (height - 80) / (y[1] - y[0] + 48)));
+    d3.select(svgEl).call(zoom.transform, d3.zoomIdentity
+      .translate(width / 2 - scale * (x[0] + x[1]) / 2, height / 2 - scale * (y[0] + y[1]) / 2)
+      .scale(scale));
+  }
+
   function renderGraph() {
     var d3 = window.d3;
     var svgEl = document.getElementById('kg-svg');
@@ -1031,7 +1106,7 @@
       });
 
     state.zoomBehavior = zoom;
-    svg.call(zoom);
+    svg.call(zoom).on('dblclick.zoom', null);
 
     svg.on('click', function (event) {
       if (event.target === svgEl) {
@@ -1125,6 +1200,12 @@
       })
       .attr('stroke', '#151013')
       .attr('stroke-width', 1.8)
+      .attr('role', 'button')
+      .attr('tabindex', 0)
+      .attr('aria-label', function (d) { return d.name; })
+      .attr('aria-expanded', function (d) {
+        return !state.isFiltered && childConnections(d).length ? String(state.expandedNodeIds.has(d.id)) : null;
+      })
       .style('cursor', 'pointer')
       .on('mouseenter', function (_event, d) {
         state.hoveredNodeId = d.id;
@@ -1141,6 +1222,23 @@
         state.selectedNodeId = d.id;
         applyHighlightStyles();
         renderDetailPanel();
+      })
+      .on('dblclick', function (event, d) {
+        event.stopPropagation();
+        toggleNodeBranch(d);
+      })
+      .on('keydown', function (event, d) {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (event.key === ' ' && this.hasAttribute('aria-expanded')) {
+          toggleNodeBranch(d);
+          var replacement = state.nodesSel.filter(function (node) { return node.id === d.id; }).node();
+          if (replacement) replacement.focus();
+        } else {
+          state.selectedNodeId = d.id;
+          applyHighlightStyles();
+          renderDetailPanel();
+        }
       })
       .call(dragBehavior);
 
@@ -1170,7 +1268,7 @@
       .style('user-select', 'none')
       .style('text-shadow', '0 1px 3px rgba(0, 0, 0, 0.9)');
 
-    simulation.on('tick', function () {
+    function drawPositions() {
       linksSel
         .attr('x1', function (d) {
           return d.source.x;
@@ -1200,15 +1298,17 @@
         .attr('y', function (d) {
           return d.y;
         });
-    });
+    }
+
+    simulation.on('tick', drawPositions).stop().tick(120);
+    drawPositions();
 
     state.simulation = simulation;
     state.nodesSel = nodesSel;
     state.labelsSel = labelsSel;
     state.linksSel = linksSel;
 
-    svg.call(zoom.transform, d3.zoomIdentity.translate(0, 0).scale(0.92));
-    if (zoomPctEl) zoomPctEl.textContent = '92%';
+    fitGraph(svgEl, simNodes, zoom);
 
     applyHighlightStyles();
   }
@@ -1242,6 +1342,8 @@
   function applyFiltersAndRedraw() {
     syncFilterButtons();
     computeFilteredSubgraph();
+    state.hoveredNodeId = null;
+    renderHoverCard();
     updateVisibleBadge();
     renderGraph();
     renderDetailPanel();
@@ -1252,6 +1354,7 @@
     state.yearFilter = '전체';
     state.dayFilter = '전체';
     state.searchQuery = '';
+    state.expandedNodeIds.clear();
     state.selectedNodeId = null;
     var searchEl = document.getElementById('graph-search-input');
     if (searchEl) searchEl.value = '';
@@ -1273,6 +1376,7 @@
   function loadParsedData(rawJson, label) {
     var parsed = parseNeo4jJson(rawJson);
     state.graph = parsed;
+    state.expandedNodeIds.clear();
     state.sourceLabel = label;
     state.selectedNodeId = null;
     state.hoveredNodeId = null;
@@ -1433,20 +1537,7 @@
         var d3 = window.d3;
         var svgEl = document.getElementById('kg-svg');
         if (d3 && svgEl && state.zoomBehavior) {
-          d3.select(svgEl)
-            .transition()
-            .duration(260)
-            .call(
-              state.zoomBehavior.transform,
-              d3.zoomIdentity.translate(0, 0).scale(0.92)
-            );
-        }
-        if (state.simulation) {
-          state.simNodes.forEach(function (n) {
-            n.fx = null;
-            n.fy = null;
-          });
-          state.simulation.alpha(0.45).restart();
+          fitGraph(svgEl, state.simNodes, state.zoomBehavior);
         }
       });
     }
